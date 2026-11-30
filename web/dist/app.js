@@ -13,6 +13,16 @@ function mapFill(count, max) {
   const t = count / max;
   return `rgb(${Math.round(213 - t * 183)},${Math.round(222 - t * 164)},${Math.round(234 - t * 139)})`;
 }
+function shadeFill(fill, amount) {
+  const match = String(fill).match(/rgb\((\d+),(\d+),(\d+)\)/);
+  if (!match) return '#b7b1a4';
+  const channel = index => Math.round(Number(match[index]) * amount);
+  return `rgb(${channel(1)},${channel(2)},${channel(3)})`;
+}
+function raisedPose(lift) {
+  if (!lift) return '';
+  return `translate(${(-lift * 0.28).toFixed(1)} ${(-lift).toFixed(1)})`;
+}
 function stop(){if(playing)clearInterval(playing);playing=null;$('play').innerHTML='<span aria-hidden="true">▶</span> Play';$('play').setAttribute('aria-label','Play timeline');}
 function selectState(state){listLimit=pageSize;filters.state=filters.state===state?'all':state;render();}
 function setUrl(){const params = new URLSearchParams();for(const key of ['state','topic','issue'])if(filters[key]!=='all')params.set(key,filters[key]);if(month!==11)params.set('month',month);if(filters.search)params.set('q',filters.search);if(filters.issueQuery.trim())params.set('iq',filters.issueQuery);if(raised)params.set('view','raised');history.replaceState(null,'',`${location.pathname}${params.size?'?'+params:''}`);}
@@ -86,19 +96,27 @@ function render(){
  $('state-filter').value=filters.state;$('issue-filter').value=filters.issue;$('issue-search-note').textContent=issueSearchNote(issueHits);$('timeline').value=month;
  $('issue-suggestions').innerHTML=issueHits.slice(0,6).map(hit=>`<button type="button" class="issue-chip ${filters.issue===hit.id?'active':''}" data-issue="${hit.id}" aria-pressed="${filters.issue===hit.id}">${esc(hit.name)}</button>`).join('');
  $('view-flat').setAttribute('aria-pressed',String(!raised));$('view-raised').setAttribute('aria-pressed',String(raised));$('map-wrap').classList.toggle('raised',raised);
- $('map-scene').setAttribute('transform',raised?'translate(8 28) scale(0.95) skewX(-14)':'');
+ $('map-scene').setAttribute('transform',raised?'translate(28 58) scale(0.9)':'');
  document.querySelectorAll('.topic-button').forEach(el=>{const active=el.dataset.topic===filters.topic;el.classList.toggle('active',active);el.setAttribute('aria-pressed',active);});
  for(const [code,info] of Object.entries(states)){
-  const path=$('state-'+info.fips), shadow=$('shadow-'+info.fips), count=counts[code];
-  const lift=raised&&count?4+(count/max)*30:0;
-  path.style.fill=mapFill(count,max);
-  const base=lift?`translate(0 ${(-lift).toFixed(1)})`:'';
+  const path=$('state-'+info.fips), shadow=$('shadow-'+info.fips), side=$('side-'+info.fips), count=counts[code];
+  const lift=raised&&count?7+(count/max)*16:0;
+  const fill=mapFill(count,max);
+  const dimmed=filters.state!=='all'&&filters.state!==code;
+  path.style.fill=fill;
+  const base=raisedPose(lift);
   path.dataset.base=base;
-  if(base)path.setAttribute('transform',base);else path.removeAttribute('transform');
+  path.dataset.lift=String(lift);
+  const shown=hovered===code&&lift?raisedPose(lift+5):base;
+  if(shown)path.setAttribute('transform',shown);else path.removeAttribute('transform');
+  if(side){
+    side.style.fill=shadeFill(fill,0.62);
+    side.style.opacity=lift?(dimmed?'0.4':'1'):'0';
+  }
   if(shadow){
-    if(lift)shadow.setAttribute('transform',`translate(4 ${(lift*0.42).toFixed(1)})`);
+    if(lift)shadow.setAttribute('transform','translate(8 10)');
     else shadow.removeAttribute('transform');
-    shadow.style.opacity=lift?'0.45':'0';
+    shadow.style.opacity=lift?(dimmed?'0.08':'0.2'):'0';
   }
   path.classList.toggle('selected',filters.state===code);path.classList.toggle('hot',hovered===code);path.classList.toggle('dimmed',filters.state!=='all'&&filters.state!==code);
   path.setAttribute('aria-pressed',filters.state===code);path.setAttribute('aria-label',`${info.name}, ${count} matching bills. Select state.`);
@@ -154,8 +172,9 @@ async function init(){
  for(const geo of geography){
   const code=fipsToCode[geo.id],path=document.createElementNS(svgNS,'path');path.setAttribute('d',geo.path);path.id='state-'+geo.id;path.classList.add('state-path');
   const shadow=document.createElementNS(svgNS,'path');shadow.setAttribute('d',geo.path);shadow.id='shadow-'+geo.id;shadow.classList.add('state-shadow');$('state-shadows').append(shadow);
+  if(code&&states[code]){const side=document.createElementNS(svgNS,'path');side.setAttribute('d',geo.path);side.id='side-'+geo.id;side.classList.add('state-side');$('state-sides').append(side);}
   const title=document.createElementNS(svgNS,'title');title.textContent=geo.name;path.append(title);
-  if(code&&states[code]){path.dataset.state=code;path.classList.add('covered');path.setAttribute('role','button');path.setAttribute('tabindex','0');path.addEventListener('click',()=>selectState(code));path.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();selectState(code);}});path.addEventListener('pointerenter',()=>{showHover(code);const base=path.dataset.base;if(base)path.setAttribute('transform',`${base} translate(0 -7)`);});path.addEventListener('pointerleave',()=>{hovered=null;path.classList.remove('hot');$('map-hover').hidden=true;paintCallout();const base=path.dataset.base;if(base)path.setAttribute('transform',base);else path.removeAttribute('transform');});}
+  if(code&&states[code]){path.dataset.state=code;path.classList.add('covered');path.setAttribute('role','button');path.setAttribute('tabindex','0');path.addEventListener('click',()=>selectState(code));path.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();selectState(code);}});path.addEventListener('pointerenter',()=>{showHover(code);const lift=Number(path.dataset.lift||0);const pose=raisedPose(lift?lift+5:0);if(pose)path.setAttribute('transform',pose);});path.addEventListener('pointerleave',()=>{hovered=null;path.classList.remove('hot');$('map-hover').hidden=true;paintCallout();const base=path.dataset.base;if(base)path.setAttribute('transform',base);else path.removeAttribute('transform');});}
   $('state-paths').append(path);
  }
  $('topic-filters').addEventListener('click',event=>{const button=event.target.closest('[data-topic]');if(button){listLimit=pageSize;filters.topic=button.dataset.topic;render();}});
