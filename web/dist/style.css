@@ -13,8 +13,9 @@
 .map-wrap{transition:transform .45s ease}
 .map-wrap.raised{padding-top:8px}
 .map-heading{flex-wrap:wrap;gap:8px}
-.state-path,.state-shadow{transition:fill .35s ease,opacity .35s ease,stroke-width .2s}
-.state-shadow{fill:#1a2744;opacity:0;pointer-events:none}
+.state-path,.state-shadow,.state-side{transition:fill .35s ease,opacity .35s ease,stroke-width .2s}
+.state-shadow{fill:#243044;opacity:0;pointer-events:none}
+.state-side{pointer-events:none;stroke:none;opacity:0}
 .map-hover{position:absolute;left:18px;bottom:8px;margin:0;background:#1d2430;color:#fff;font-size:12px;padding:6px 10px;border-radius:6px;pointer-events:none}
 .issue-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .issue-chip{border:1px solid #d5d0c6;background:#f7f4ee;color:#243e66;border-radius:99px;font-size:11px;padding:4px 8px}
